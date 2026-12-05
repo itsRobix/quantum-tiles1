@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quantum Tiles</title>
+  <!-- pick the saved theme before anything paints, so the page never flashes the wrong colours -->
+  <script>try { document.documentElement.setAttribute("data-bs-theme", localStorage.getItem("qt-theme") || "dark"); } catch (e) {}</script>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <!-- Bootstrap 6 (alpha.2), kept locally so the game works offline -->
+  <link rel="stylesheet" href="vendor/bootstrap.min.css">
+  <link rel="stylesheet" href="style.css?v=31">
+</head>
+<body>
+
+  <nav class="navbar bg-body border-bottom px-3">
+    <span class="navbar-brand mb-0 h1 d-flex align-items-center gap-2"><img src="logo-64.svg" class="brand-logo" alt="" width="30" height="30"><span class="brand-word">Quantum<span class="fg-info">Tiles</span></span></span>
+    <div id="navRight" class="d-flex flex-wrap align-items-center gap-3">
+      <span class="fg-3 small score-label" data-i18n="score">Score</span>
+      <span id="score" class="badge theme-info fs-lg">0</span>
+      <span class="fg-3 small" data-i18n="best">Best</span>
+      <span id="best" class="badge theme-secondary fs-lg" title="Saved in this browser">0</span>
+      <button id="menuBtn" type="button" class="btn btn-outline theme-secondary btn-sm menu-btn" aria-expanded="false" aria-controls="navSettings" data-i18n-title="menu">☰</button>
+      <div id="navSettings" class="nav-settings">
+      <button id="tourBtn" type="button" class="btn btn-outline theme-secondary btn-sm" data-i18n="how_to_play">How to play</button>
+      <select id="levelSelect" class="form-control form-control-sm w-auto"></select>
+      <button id="themeBtn" type="button" class="btn btn-outline theme-secondary btn-sm theme-btn"></button>
+      <div id="langToggle" class="btn-group btn-group-sm" role="group" aria-label="Language / Valoda">
+        <button type="button" class="btn btn-outline theme-secondary" data-lang="en">EN</button>
+        <button type="button" class="btn btn-outline theme-secondary" data-lang="lv">LV</button>
+      </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container-fluid">
+    <div class="row gx-4">
+
+      <!-- Left: game area -->
+      <section class="col-auto game-col py-3 ps-3 pe-0">
+        <!-- Lanes with falling notes; the tall band near the bottom is the accept zone -->
+        <div id="board" class="board position-relative overflow-hidden border rounded">
+          <div class="lane"><div class="lane-fill"></div></div>
+          <div class="lane"><div class="lane-fill"></div></div>
+          <div class="lane"><div class="lane-fill"></div></div>
+          <div class="lane"><div class="lane-fill"></div></div>
+          <div id="zone" class="zone position-absolute bottom-0 start-0 end-0 d-flex"></div>
+          <div id="countdown" class="countdown position-absolute start-50 translate-middle-x small fg-3"></div>
+          <!-- Measurement result of the last accepted note, one box per lane -->
+          <div id="measure" class="measure position-absolute bottom-0 start-0 end-0 d-flex"></div>
+        </div>
+      </section>
+
+      <!-- Right: composer -->
+      <section class="col composer py-3 pe-3 d-flex flex-column">
+        <div class="card bg-body">
+          <div class="card-header d-flex flex-row justify-content-between align-items-center">
+            <span class="fw-semibold" data-i18n="composer">Composer</span>
+            <div class="d-flex align-items-center gap-3">
+              <span class="small fg-3 composer-help" data-i18n="composer_help">Drag gates onto the circuit, drag them off to remove</span>
+              <span id="panelBtns" class="d-flex align-items-center gap-3">
+              <button id="infoBtn" type="button" class="btn btn-outline theme-info btn-sm" aria-pressed="false" aria-controls="gateInfo" data-i18n="gate_info">ⓘ Gate info</button>
+              <button id="histBtn" type="button" class="btn btn-outline theme-info btn-sm" aria-pressed="false" aria-controls="history" data-i18n="history_btn">⟲ History</button>
+              </span>
+            </div>
+          </div>
+          <div class="card-body">
+            <!-- Available gates, above the circuit -->
+            <div id="palette" class="d-flex flex-wrap align-items-end gap-3 mb-3"></div>
+
+            <!-- The circuit (chain) -->
+            <div id="circuit" class="border rounded p-2 position-relative">
+              <div id="hint" class="hint-toast small" role="status" aria-live="polite"></div>
+              <div class="wire d-flex align-items-center"><span class="wire-label small fg-3 me-2">q[0]</span><div class="slots d-flex gap-2 position-relative" id="row0"></div><div class="meas-spacer"></div></div>
+              <div class="wire d-flex align-items-center"><span class="wire-label small fg-3 me-2">q[1]</span><div class="slots d-flex gap-2 position-relative" id="row1"></div><div class="meas-spacer"></div></div>
+              <div class="cwire d-flex align-items-center"><span class="wire-label small fg-3 me-2">c</span><div class="cline flex-fill"></div></div>
+              <!-- Measurements at the end of each chain (like IBM Composer): q0 -> bit 0, q1 -> bit 1 -->
+              <div class="meas-overlay" aria-hidden="true">
+                <div class="meas-col meas-q0"><div class="meas-box" title="Measure q0"><svg viewBox="0 0 32 32" width="30" height="30" class="meter-svg"><path d="M5 23 A11 11 0 0 1 27 23" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="16" y1="23" x2="23" y2="11" stroke="currentColor" stroke-width="2.2"/><text x="24" y="9" font-size="8" font-style="italic" fill="currentColor">z</text></svg></div><div class="meas-arrow"></div><span class="meas-bit">0</span></div>
+                <div class="meas-col meas-q1"><div class="meas-box" title="Measure q1"><svg viewBox="0 0 32 32" width="30" height="30" class="meter-svg"><path d="M5 23 A11 11 0 0 1 27 23" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="16" y1="23" x2="23" y2="11" stroke="currentColor" stroke-width="2.2"/><text x="24" y="9" font-size="8" font-style="italic" fill="currentColor">z</text></svg></div><div class="meas-arrow"></div><span class="meas-bit">1</span></div>
+              </div>
+            </div>
+
+            <div id="controls" class="d-flex flex-wrap align-items-center gap-2 mt-3">
+              <button id="startBtn" type="button" class="btn btn-solid theme-success btn-sm"><span data-i18n="start_round">Start round</span> <kbd>Enter</kbd></button>
+              <button id="dropBtn" type="button" class="btn btn-outline theme-info btn-sm"><span data-i18n="drop_now">Drop now</span> <kbd>Space</kbd></button>
+              <button id="clearBtn" type="button" class="btn btn-outline theme-secondary btn-sm" data-i18n="clear">Clear circuit</button>
+              <div class="form-field d-flex flex-row align-items-center gap-2 ms-auto">
+                <div class="switch"><input type="checkbox" id="autoStart" role="switch"></div>
+                <label for="autoStart" class="small" data-i18n="auto_start">Auto-start rounds</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- phones: the Gate info / History buttons move here, under the composer -->
+        <div id="panelBtnsPhone" class="panel-btns-phone"></div>
+        <p class="small fg-3 mt-2 mb-0" data-i18n="lanes_note">Lanes are basis states written q1 q0, like in IBM Quantum Composer.</p>
+
+        <!-- Help: appears after failing the same level 3 times -->
+        <div id="helpArea" class="mt-3 d-none">
+          <button id="helpBtn" type="button" class="btn btn-outline theme-warning" data-i18n="help_btn">Stuck? Show a hint</button>
+          <div id="helpCard" class="card bg-body mt-2 d-none">
+            <div class="card-body">
+              <div id="helpText" class="small"></div>
+              <button id="answerBtn" type="button" class="btn btn-outline theme-warning btn-sm mt-2 d-none" data-i18n="answer_btn">Show the full answer</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- What each gate does (only the gates in this level); hidden until the Gate info button is pressed -->
+        <div id="gateInfo" class="info-scroll mt-2 d-none"></div>
+        <!-- History: every round you played, newest first; hidden until the History button is pressed -->
+        <div id="history" class="info-scroll mt-2 d-none"></div>
+        <footer class="site-footer fg-3"><span data-i18n="made_by">Made by</span> Roberts Novikovs &amp; Viktors Kočetoks</footer>
+      </section>
+    </div>
+  </main>
+
+  <!-- Walkthrough: dims the page, highlights one area at a time and explains it -->
+  <div id="tour" class="tour d-none" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+    <div id="tourSpot" class="tour-spot"></div>
+    <div id="tourCard" class="card shadow-lg tour-card">
+      <div class="card-body">
+        <!-- logo lockup, shown on the welcome step only -->
+        <div id="tourHero" class="tour-hero d-none" aria-hidden="true">
+          <img src="logo-full.svg" alt="" width="112" height="112">
+          <div class="tour-word">Quantum<span class="fg-info">Tiles</span></div>
+        </div>
+        <div class="fg-3 mb-1" id="tourStep"></div>
+        <h3 class="fw-semibold mb-2" id="tourTitle"></h3>
+        <p class="mb-3" id="tourText"></p>
+        <div class="d-flex flex-row justify-content-between align-items-center gap-2">
+          <button id="tourSkip" type="button" class="btn btn-text theme-secondary btn-sm" data-i18n="tour_skip">Skip tour</button>
+          <div class="d-flex flex-row gap-2">
+            <button id="tourBack" type="button" class="btn btn-outline theme-secondary btn-sm" data-i18n="tour_back">Back</button>
+            <button id="tourNext" type="button" class="btn btn-solid theme-info btn-sm">Next</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Level complete -->
+  <div id="overlay" class="overlay position-fixed top-0 start-0 w-100 h-100 d-none align-items-center justify-content-center">
+    <div class="card shadow-lg text-center p-4 overlay-box">
+      <h2 id="ovTitle" class="h4"></h2>
+      <p id="ovText" class="fg-3"></p>
+      <div id="ovBtns" class="d-flex gap-2 justify-content-center"></div>
+    </div>
+  </div>
+
+  <!-- Full-screen flash when a round is lost -->
+  <div id="flash" class="flash position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center">
+    <div id="flashText" class="flash-text text-center fw-bold"></div>
+  </div>
+
+  <script src="lang.js?v=31"></script>
+  <script src="game.js?v=31"></script>
+</body>
+</html>
